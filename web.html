@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>A Treasure Map for You 🗺️</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Sacramento&family=Nunito:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+
+:root{
+  --parchment:#FAF3E0;
+  --parchment-light:#FFF9EE;
+  --brown:#8D6E63;
+  --brown-light:#A1887F;
+  --brown-dark:#6D4C41;
+  --rose:#FFB7C5;
+  --peach:#FFDAC1;
+  --sage:#B5EAD7;
+  --coral:#FF9AA2;
+  --lavender:#C7CEEA;
+  --gold:#D4A574;
+  --gold-light:#E8C9A0;
+  --cream:#FFF5E6;
+  --text-brown:#5D4037;
+  --text-light:#8D6E63;
+}
+
+html,body{
+  width:100%;height:100%;overflow:hidden;
+  font-family:'Nunito',sans-serif;
+  -webkit-tap-highlight-color:transparent;
+}
+
+body{
+  position:relative;
+  background:var(--parchment);
+  background-image:
+    radial-gradient(ellipse at 25% 35%, rgba(141,110,99,0.07) 0%, transparent 60%),
+    radial-gradient(ellipse at 75% 65%, rgba(141,110,99,0.05) 0%, transparent 55%),
+    radial-gradient(ellipse at 50% 90%, rgba(181,234,215,0.08) 0%, transparent 50%),
+    repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(141,110,99,0.015) 3px, rgba(141,110,99,0.015) 4px);
+}
+
+/* ── Canvas ── */
+#trailCanvas{
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  pointer-events:none;z-index:2;
+}
+
+/* ── Map Decorations ── */
+#mapContainer{
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  z-index:1;opacity:0;
+  transition:opacity 1s ease 0.3s;
+}
+#mapContainer.visible{opacity:1}
+
+.map-deco{
+  position:absolute;pointer-events:none;
+  opacity:0.12;
+}
+
+.map-border{
+  position:fixed;top:8px;left:8px;right:8px;bottom:8px;
+  border:2px solid rgba(141,110,99,0.15);
+  border-radius:12px;
+  pointer-events:none;z-index:1;
+  opacity:0;
+  transition:opacity 1s ease 0.5s;
+}
+#mapContainer.visible~.map-border{opacity:1}
+
+/* ── Compass Rose ── */
+.compass-rose{
+  position:absolute;top:12px;right:12px;
+  width:clamp(60px,12vw,100px);
+  height:clamp(60px,12vw,100px);
+  opacity:0.18;pointer-events:none;
+}
+
+/* ── Dashed trail lines on map ── */
+.map-trail-svg{
+  position:absolute;top:0;left:0;width:100%;height:100%;
+  pointer-events:none;opacity:0;
+  transition:opacity 1.5s ease;
+}
+.map-trail-svg.visible{opacity:1}
+
+/* ── Map Title ── */
+.map-title{
+  position:absolute;top:clamp(10px,2vw,20px);
+  left:50%;transform:translateX(-50%);
+  font-family:'Cinzel',serif;
+  font-size:clamp(16px,3.5vw,28px);
+  font-weight:600;
+  color:var(--brown);
+  opacity:0;
+  transition:opacity 1s ease 0.8s;
+  white-space:nowrap;
+  text-shadow:0 1px 2px rgba(141,110,99,0.1);
+  letter-spacing:1px;
+}
+#mapContainer.visible .map-title{opacity:0.5}
+
+/* ── Paper Airplane ── */
+#airplane{
+  position:fixed;z-index:10;
+  width:36px;height:36px;
+  opacity:0;transition:opacity 0.3s;
+  filter:drop-shadow(0 2px 6px rgba(141,110,99,0.3));
+  will-change:transform,left,top;
+}
+#airplane.visible{opacity:1}
+#airplane svg{width:100%;height:100%}
+
+/* ── Map Pins ── */
+.map-pin{
+  position:absolute;z-index:15;
+  cursor:pointer;
+  transform:translate(-50%,-50%) scale(0);
+  opacity:0;
+  transition:opacity 0.5s, transform 0.5s cubic-bezier(0.34,1.56,0.64,1);
+}
+.map-pin.visible{
+  opacity:1;transform:translate(-50%,-50%) scale(1);
+}
+.map-pin.completed .pin-icon{
+  filter:drop-shadow(0 0 8px rgba(255,183,197,0.6));
+}
+.map-pin.completed .pin-check{
+  opacity:1;transform:scale(1);
+}
+
+.pin-icon{
+  width:clamp(40px,8vw,56px);
+  height:clamp(40px,8vw,56px);
+  background:var(--cream);
+  border:2px solid var(--gold);
+  border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 2px 8px rgba(141,110,99,0.15);
+  transition:box-shadow 0.3s, transform 0.2s;
+  position:relative;
+}
+.map-pin:hover .pin-icon{
+  transform:scale(1.12);
+  box-shadow:0 4px 16px rgba(212,165,116,0.3);
+}
+.pin-icon svg{width:55%;height:55%}
+.pin-label{
+  position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);
+  font-family:'Nunito',sans-serif;font-size:clamp(9px,1.8vw,12px);
+  font-weight:600;color:var(--brown);
+  white-space:nowrap;pointer-events:none;
+  text-shadow:0 1px 4px rgba(250,243,224,0.9);
+}
+.pin-check{
+  position:absolute;top:-4px;right:-4px;
+  width:18px;height:18px;
+  background:var(--sage);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;transform:scale(0);
+  transition:opacity 0.4s, transform 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  z-index:2;
+}
+.pin-check svg{width:12px;height:12px}
+
+/* ── Treasure Chest ── */
+#treasureChest{
+  position:absolute;z-index:16;
+  transform:translate(-50%,-50%) scale(0);
+  opacity:0;
+  transition:opacity 0.6s, transform 0.6s cubic-bezier(0.34,1.56,0.64,1);
+  cursor:default;
+}
+#treasureChest.visible{
+  opacity:1;transform:translate(-50%,-50%) scale(1);
+}
+#treasureChest.unlocked{
+  cursor:pointer;
+  animation:chestGlow 2s ease-in-out infinite;
+}
+@keyframes chestGlow{
+ 0%,100%{filter:drop-shadow(0 0 8px rgba(212,165,116,0.4))}
+  50%{filter:drop-shadow(0 0 20px rgba(255,183,197,0.6)) drop-shadow(0 0 40px rgba(212,165,116,0.2))}
+}
+#treasureChest.unlocked:hover{transform:translate(-50%,-50%) scale(1.08)}
+.chest-svg{width:clamp(70px,14vw,110px);height:auto}
+.chest-lock-msg{
+  position:absolute;bottom:-28px;left:50%;transform:translateX(-50%);
+  font-family:'Nunito',sans-serif;font-size:clamp(8px,1.6vw,11px);
+  color:var(--brown-light);white-space:nowrap;
+  opacity:0.7;
+}
+
+/* ── Modal Overlay ── */
+.modal-overlay{
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  background:rgba(93,64,55,0.3);
+  backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  z-index:50;
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;
+  transition:opacity 0.4s;
+}
+.modal-overlay.active{opacity:1;pointer-events:auto}
+
+.modal-card{
+  background:var(--cream);
+  border:2px solid var(--gold-light);
+  border-radius:16px;
+  padding:clamp(24px,4vw,36px);
+  max-width:min(420px,90vw);
+  max-height:85vh;
+  overflow-y:auto;
+  position:relative;
+  transform:translateY(30px) scale(0.95);
+  transition:transform 0.4s cubic-bezier(0.34,1.2,0.64,1);
+  box-shadow:0 8px 32px rgba(93,64,55,0.15),0 2px 8px rgba(0,0,0,0.05);
+  scrollbar-width:thin;
+  scrollbar-color:var(--gold-light) transparent;
+}
+.modal-overlay.active .modal-card{
+  transform:translateY(0) scale(1);
+}
+.modal-card::-webkit-scrollbar{width:4px}
+.modal-card::-webkit-scrollbar-thumb{background:var(--gold-light);border-radius:4px}
+
+.modal-close{
+  position:absolute;top:12px;right:14px;
+  width:28px;height:28px;border:none;background:none;
+  cursor:pointer;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  color:var(--brown-light);font-size:18px;
+  transition:background 0.2s,color 0.2s;
+}
+.modal-close:hover{background:rgba(141,110,99,0.1);color:var(--brown-dark)}
+
+.modal-title{
+  font-family:'Cinzel',serif;
+  font-size:clamp(16px,3vw,22px);
+  font-weight:600;color:var(--brown);
+  margin-bottom:16px;text-align:center;
+}
+.modal-body{
+  font-size:clamp(13px,2.5vw,15px);
+  line-height:1.7;color:var(--text-light);
+}
+.modal-body p{margin-bottom:8px}
+
+/* ── 10 Things List ── */
+.love-list{list-style:none;padding:0}
+.love-list li{
+  padding:8px 0;
+  border-bottom:1px dashed rgba(141,110,99,0.15);
+  display:flex;align-items:flex-start;gap:10px;
+  font-size:clamp(13px,2.4vw,15px);
+  color:var(--text-brown);line-height:1.6;
+}
+.love-list li:last-child{border-bottom:none}
+.love-list .num{
+  font-family:'Cinzel',serif;font-weight:700;
+  color:var(--coral);font-size:clamp(14px,2.6vw,17px);
+  min-width:24px;
+}
+
+/* ── Song Card ── */
+.song-art{
+  width:100%;aspect-ratio:1;max-width:200px;
+  margin:0 auto 16px;
+  border-radius:12px;overflow:hidden;
+  border:2px solid var(--gold-light);
+  background:linear-gradient(135deg,var(--rose),var(--peach),var(--lavender));
+  display:flex;align-items:center;justify-content:center;
+  position:relative;
+}
+.song-art svg{width:50%;height:50%;opacity:0.6}
+.song-art .vinyl-hole{
+  width:20px;height:20px;background:var(--cream);border-radius:50%;
+  border:2px solid rgba(255,255,255,0.5);
+  position:relative;z-index:1;
+}
+.song-details{text-align:center;margin-bottom:12px}
+.song-title{font-family:'Cinzel',serif;font-size:clamp(14px,2.8vw,18px);color:var(--brown);font-weight:600;margin-bottom:4px}
+.song-artist{font-size:clamp(12px,2.2vw,14px);color:var(--brown-light);margin-bottom:8px}
+.song-lyrics{
+  font-family:'Sacramento',cursive;font-size:clamp(16px,3vw,22px);
+  color:var(--coral);text-align:center;line-height:1.5;
+  padding:12px;background:rgba(255,183,197,0.08);border-radius:10px;
+}
+.music-bars{
+  display:flex;align-items:flex-end;justify-content:center;
+  gap:3px;height:20px;margin-top:12px;
+}
+.music-bars .bar{
+  width:3px;background:var(--rose);border-radius:2px;
+  animation:musicBar 0.8s ease-in-out infinite alternate;
+}
+.music-bars .bar:nth-child(1){height:8px;animation-delay:0s}
+.music-bars .bar:nth-child(2){height:14px;animation-delay:0.15s}
+.music-bars .bar:nth-child(3){height:6px;animation-delay:0.3s}
+.music-bars .bar:nth-child(4){height:18px;animation-delay:0.1s}
+.music-bars .bar:nth-child(5){height:10px;animation-delay:0.25s}
+@keyframes musicBar{
+  0%{transform:scaleY(0.4)}
+  100%{transform:scaleY(1)}
+}
+.music-bars.paused .bar{animation-play-state:paused}
+
+/* ── Polaroid ── */
+.polaroid{
+  background:#fff;padding:8px 8px 40px;
+  box-shadow:0 3px 12px rgba(0,0,0,0.1);
+  transform:rotate(-2deg);margin:0 auto;max-width:280px;
+}
+.polaroid-img{
+  width:100%;aspect-ratio:4/3;
+  background:linear-gradient(135deg,var(--lavender) 0%,var(--peach) 50%,var(--rose) 100%);
+  border-radius:2px;display:flex;align-items:center;justify-content:center;
+  position:relative;overflow:hidden;
+}
+.polaroid-img svg{width:40%;height:40%;opacity:0.4}
+.polaroid-caption{
+  font-family:'Sacramento',cursive;
+  font-size:clamp(16px,3vw,20px);
+  color:var(--text-brown);text-align:center;
+  margin-top:4px;
+}
+
+/* ── Quote Card ── */
+.quote-card{
+  text-align:center;padding:16px 0;
+}
+.quote-mark{
+  font-family:'Cinzel',serif;font-size:48px;
+  color:var(--gold);line-height:1;
+}
+.quote-text{
+  font-family:'Sacramento',cursive;
+  font-size:clamp(20px,4vw,30px);
+  color:var(--text-brown);line-height:1.5;
+  margin:8px 0 12px;
+}
+.quote-author{
+  font-family:'Nunito',sans-serif;
+  font-size:clamp(12px,2vw,14px);
+  color:var(--brown-light);font-style:italic;
+}
+
+/* ── Mini Game ── */
+.game-canvas-wrap{
+  width:100%;max-width:320px;
+  margin:12px auto 0;
+  border:2px solid var(--gold-light);
+  border-radius:12px;overflow:hidden;
+  background:linear-gradient(180deg,#E8F5E9 0%,#C8E6C9 100%);
+  position:relative;
+}
+#gameCanvas{display:block;width:100%;height:auto}
+.game-hud{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:8px 12px;font-size:13px;color:var(--text-brown);font-weight:600;
+}
+.game-msg{
+  text-align:center;padding:8px;
+  font-weight:600;color:var(--brown);font-size:14px;
+}
+.game-start-btn{
+  display:block;margin:8px auto 0;
+  padding:8px 24px;background:var(--sage);color:#fff;
+  border:none;border-radius:20px;font-family:'Nunito',sans-serif;
+  font-size:13px;font-weight:600;cursor:pointer;
+  transition:background 0.2s,transform 0.2s;
+}
+.game-start-btn:hover{background:#9DD4C0;transform:translateY(-1px)}
+
+/* ── Confetti ── */
+.confetti-piece{
+  position:fixed;z-index:60;
+  pointer-events:none;
+  animation:confettiFall linear forwards;
+}
+@keyframes confettiFall{
+  0%{opacity:1;transform:translateY(0) rotate(0deg) scale(1)}
+  100%{opacity:0;transform:translateY(100vh) rotate(720deg) scale(0.5)}
+}
+
+/* ── Envelope (inside chest) ── */
+.envelope-reveal{
+  text-align:center;margin:16px 0 8px;
+}
+.envelope-reveal svg{
+  width:120px;height:80px;cursor:pointer;
+  transition:transform 0.2s;filter:drop-shadow(0 2px 6px rgba(141,110,99,0.15));
+}
+.envelope-reveal svg:hover{transform:scale(1.06)}
+.envelope-hint{
+  font-size:12px;color:var(--brown-light);margin-top:8px;
+}
+
+/* ── Love Letter (final) ── */
+.letter-final{
+  background:rgba(255,255,255,0.95);
+  border:2px solid var(--rose);
+  border-radius:16px;padding:clamp(24px,4vw,36px);
+  max-width:min(420px,88vw);
+  margin:0 auto;
+  position:relative;overflow:hidden;
+}
+.letter-final::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:4px;
+  background:linear-gradient(90deg,var(--rose),var(--peach),var(--coral),var(--rose));
+  background-size:200% 100%;animation:gradShift 4s ease infinite;
+}
+@keyframes gradShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.letter-final-title{
+  font-family:'Sacramento',cursive;
+  font-size:clamp(24px,5vw,38px);
+  color:var(--coral);text-align:center;margin-bottom:16px;line-height:1.3;
+}
+.letter-final-body{
+  font-size:clamp(13px,2.5vw,15px);line-height:1.8;
+  color:var(--text-light);text-align:center;margin-bottom:8px;
+}
+.letter-final-body p{margin-bottom:8px}
+.letter-final-sign{
+  font-family:'Sacramento',cursive;
+  font-size:clamp(20px,4vw,28px);
+  color:var(--rose);text-align:right;margin-top:16px;
+}
+.letter-tulip-deco{
+  text-align:center;margin-top:16px;opacity:0.5;
+}
+
+/* ── Audio Toggle ── */
+#audioToggle{
+  position:fixed;top:14px;left:14px;z-index:100;
+  width:38px;height:38px;border-radius:50%;
+  background:rgba(255,255,255,0.8);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  border:1.5px solid var(--gold-light);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:background 0.2s,transform 0.2s,box-shadow 0.2s;
+  opacity:0;pointer-events:none;
+}
+#audioToggle.visible{opacity:1;pointer-events:auto}
+#audioToggle:hover{background:var(--cream);transform:scale(1.08);box-shadow:0 2px 10px rgba(141,110,99,0.15)}
+#audioToggle svg{width:18px;height:18px;color:var(--brown)}
+#audioToggle.muted svg .wave{display:none}
+
+/* ── Replay Button ── */
+#replayBtn{
+  position:fixed;bottom:14px;right:14px;z-index:100;
+  padding:6px 16px;
+  background:rgba(255,255,255,0.8);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  border:1.5px solid var(--gold-light);
+  border-radius:20px;font-family:'Nunito',sans-serif;
+  font-size:11px;font-weight:600;color:var(--brown-light);
+  cursor:pointer;opacity:0;pointer-events:none;
+  transition:opacity 0.4s,background 0.2s,transform 0.2s;
+  letter-spacing:0.3px;
+}
+#replayBtn.visible{opacity:1;pointer-events:auto}
+#replayBtn:hover{background:var(--cream);transform:translateY(-1px)}
+
+/* ── Progress Counter ── */
+#progressCounter{
+  position:fixed;bottom:14px;left:14px;z-index:100;
+  font-family:'Nunito',sans-serif;font-size:clamp(10px,1.8vw,12px);
+  font-weight:600;color:var(--brown);
+  background:rgba(255,255,255,0.8);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  padding:6px 14px;border-radius:20px;
+  border:1.5px solid var(--gold-light);
+  opacity:0;pointer-events:none;transition:opacity 0.5s;
+  white-space:nowrap;
+}
+#progressCounter.visible{opacity:1}
+.progress-dots{display:inline-flex;gap:6px;margin-left:8px;vertical-align:middle}
+.progress-dot{
+  width:8px;height:8px;border-radius:50%;
+  border:1.5px solid var(--gold);background:transparent;
+  transition:background 0.3s,border-color 0.3s;
+}
+.progress-dot.done{background:var(--sage);border-color:var(--sage)}
+
+/* ── Floating Tulips (background) ── */
+.bg-float-tulip{
+  position:fixed;z-index:0;pointer-events:none;
+  opacity:0.05;
+}
+
+/* ── Responsive ── */
+@media(max-width:480px){
+  .pin-label{font-size:8px;top:calc(100% + 4px)}
+  .modal-card{padding:20px 18px}
+}
+
+/* ── Toast ── */
+.toast-msg{
+  position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.9);
+  z-index:200;
+  background:rgba(255,255,255,0.95);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:2px solid var(--gold-light);
+  border-radius:14px;
+  padding:16px 28px;
+  font-family:'Nunito',sans-serif;font-size:14px;font-weight:600;
+  color:var(--brown);text-align:center;
+  box-shadow:0 8px 32px rgba(93,64,55,0.15);
+  opacity:0;pointer-events:none;
+  transition:opacity 0.3s, transform 0.3s cubic-bezier(0.34,1.2,0.64,1);
+}
+.toast-msg.show{opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto}
+.toast-icon{font-size:24px;margin-bottom:6px}
+
+/* ── Song video thumbnail ── */
+#modal2 .modal-card{
+  max-width:min(440px,90vw);
+}
+.song-video-area{
+  margin:14px auto 0;text-align:center;
+}
+.song-yt-link{
+  display:block;position:relative;border-radius:10px;overflow:hidden;
+  box-shadow:0 4px 16px rgba(0,0,0,0.15);max-width:320px;margin:0 auto;
+}
+.song-thumb{
+  width:100%;display:block;
+}
+.song-play-overlay{
+  position:absolute;top:0;left:0;width:100%;height:100%;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,0.25);transition:background 0.2s;
+}
+.song-play-overlay svg{
+  filter:drop-shadow(0 2px 6px rgba(0,0,0,0.4));
+}
+.song-yt-link:hover .song-play-overlay{
+  background:rgba(0,0,0,0.4);
+}
+.song-yt-hint{
+  font-size:11px;color:var(--brown-light);margin-top:6px;
+}
+
+/* ── Sparkle burst ── */
+.sparkle{
+  position:absolute;pointer-events:none;z-index:55;
+}
+.sparkle-particle{
+  position:absolute;width:6px;height:6px;border-radius:50%;
+  animation:sparkleBurst 0.7s ease-out forwards;
+}
+@keyframes sparkleBurst{
+  0%{opacity:1;transform:translate(0,0) scale(1)}
+  100%{opacity:0;transform:translate(var(--tx),var(--ty)) scale(0)}
+}
+</style>
+</head>
+<body>
+
+<!-- Canvas for airplane trail -->
+<canvas id="trailCanvas"></canvas>
+
+<!-- Map Container -->
+<div id="mapContainer">
+  <!-- Map Title -->
+  <div class="map-title">Map to My Heart</div>
+
+  <!-- Compass Rose -->
+  <svg class="compass-rose" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="48" fill="none" stroke="#8D6E63" stroke-width="1"/>
+    <circle cx="50" cy="50" r="40" fill="none" stroke="#8D6E63" stroke-width="0.5" stroke-dasharray="3 2"/>
+    <!-- N arrow with tulip -->
+    <path d="M50 8 L54 40 L50 35 L46 40Z" fill="#8D6E63" opacity="0.7"/>
+    <path d="M50 4 C50 4 44 12 44 18 C44 23 47 26 50 27 C53 26 56 23 56 18 C56 12 50 4 50 4Z" fill="#FFB7C5" opacity="0.6"/>
+    <!-- S -->
+    <path d="M50 92 L54 60 L50 65 L46 60Z" fill="#8D6E63" opacity="0.4"/>
+    <!-- E -->
+    <path d="M92 50 L60 46 L65 50 L60 54Z" fill="#8D6E63" opacity="0.4"/>
+    <!-- W -->
+    <path d="M8 50 L40 46 L35 50 L40 54Z" fill="#8D6E63" opacity="0.4"/>
+    <text x="50" y="7" text-anchor="middle" font-size="7" fill="#8D6E63" font-family="Cinzel">N</text>
+    <text x="50" y="98" text-anchor="middle" font-size="6" fill="#8D6E63" font-family="Cinzel">S</text>
+    <text x="97" y="53" text-anchor="middle" font-size="6" fill="#8D6E63" font-family="Cinzel">E</text>
+    <text x="3" y="53" text-anchor="middle" font-size="6" fill="#8D6E63" font-family="Cinzel">W</text>
+  </svg>
+
+  <!-- Background tulip decorations -->
+  <svg class="map-deco" style="top:18%;left:8%;width:clamp(50px,10vw,90px);transform:rotate(-10deg)" viewBox="0 0 60 100">
+    <path d="M30 10 C30 10 10 30 10 55 C10 75 20 90 30 95 C40 90 50 75 50 55 C50 30 30 10 30 10Z" fill="#FFB7C5"/>
+    <line x1="30" y1="50" x2="30" y2="95" stroke="#B5EAD7" stroke-width="2" stroke-linecap="round"/>
+    <path d="M30 70 C22 63 14 65 10 59" fill="none" stroke="#B5EAD7" stroke-width="1.5" stroke-linecap="round"/>
+  </svg>
+  <svg class="map-deco" style="bottom:22%;right:7%;width:clamp(40px,8vw,70px);transform:rotate(15deg) scaleX(-1)" viewBox="0 0 60 100">
+    <path d="M30 10 C30 10 10 30 10 55 C10 75 20 90 30 95 C40 90 50 75 50 55 C50 30 30 10 30 10Z" fill="#C7CEEA"/>
+    <line x1="30" y1="50" x2="30" y2="95" stroke="#B5EAD7" stroke-width="2" stroke-linecap="round"/>
+    <path d="M30 68 C38 61 46 63 50 57" fill="none" stroke="#B5EAD7" stroke-width="1.5" stroke-linecap="round"/>
+  </svg>
+  <svg class="map-deco" style="top:55%;left:5%;width:clamp(35px,7vw,60px);transform:rotate(-20deg)" viewBox="0 0 60 100">
+    <path d="M30 10 C30 10 10 30 10 55 C10 75 20 90 30 95 C40 90 50 75 50 55 C50 30 30 10 30 10Z" fill="#FFDAC1"/>
+    <line x1="30" y1="50" x2="30" y2="95" stroke="#B5EAD7" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+  <svg class="map-deco" style="top:35%;right:4%;width:clamp(30px,6vw,55px);transform:rotate(8deg) scaleX(-1)" viewBox="0 0 60 100">
+    <path d="M30 10 C30 10 10 30 10 55 C10 75 20 90 30 95 C40 90 50 75 50 55 C50 30 30 10 30 10Z" fill="#B5EAD7"/>
+    <line x1="30" y1="50" x2="30" y2="95" stroke="#B5EAD7" stroke-width="2" stroke-linecap="round"/>
+    <path d="M30 72 C24 66 16 68 12 63" fill="none" stroke="#B5EAD7" stroke-width="1.5" stroke-linecap="round"/>
+  </svg>
+
+  <!-- Faint cloud shapes -->
+  <svg class="map-deco" style="top:8%;left:35%;width:clamp(80px,16vw,140px);opacity:0.07" viewBox="0 0 120 40">
+    <ellipse cx="60" cy="28" rx="55" ry="12" fill="#8D6E63"/>
+    <ellipse cx="42" cy="20" rx="30" ry="14" fill="#8D6E63"/>
+    <ellipse cx="78" cy="22" rx="28" ry="12" fill="#8D6E63"/>
+  </svg>
+  <svg class="map-deco" style="bottom:12%;left:55%;width:clamp(60px,12vw,100px);opacity:0.06;transform:scaleX(-1)" viewBox="0 0 120 40">
+    <ellipse cx="60" cy="28" rx="55" ry="12" fill="#8D6E63"/>
+    <ellipse cx="42" cy="20" rx="30" ry="14" fill="#8D6E63"/>
+    <ellipse cx="78" cy="22" rx="28" ry="12" fill="#8D6E63"/>
+  </svg>
+
+  <!-- Dashed trail SVG connecting pins -->
+  <svg class="map-trail-svg" id="mapTrails" viewBox="0 0 100 100" preserveAspectRatio="none">
+    <path d="M25 25 Q40 15 72 20" fill="none" stroke="#8D6E63" stroke-width="0.3" stroke-dasharray="1 1" opacity="0.3"/>
+    <path d="M72 20 Q80 35 78 55" fill="none" stroke="#8D6E63" stroke-width="0.3" stroke-dasharray="1 1" opacity="0.3"/>
+    <path d="M78 55 Q55 60 45 75" fill="none" stroke="#8D6E63" stroke-width="0.3" stroke-dasharray="1 1" opacity="0.3"/>
+    <path d="M45 75 Q25 70 18 58" fill="none" stroke="#8D6E63" stroke-width="0.3" stroke-dasharray="1 1" opacity="0.3"/>
+    <path d="M18 58 Q20 40 25 25" fill="none" stroke="#8D6E63" stroke-width="0.3" stroke-dasharray="1 1" opacity="0.3"/>
+    <path d="M25 25 Q35 45 45 75" fill="none" stroke="#8D6E63" stroke-width="0.2" stroke-dasharray="0.8 1.2" opacity="0.2"/>
+    <path d="M72 20 Q60 50 50 90" fill="none" stroke="#8D6E63" stroke-width="0.2" stroke-dasharray="0.8 1.2" opacity="0.2"/>
+  </svg>
+
+  <!-- PIN 1: 10 Things I Love -->
+  <div class="map-pin" id="pin1" style="left:22%;top:24%" data-pin="1">
+    <div class="pin-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="var(--coral)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      <div class="pin-check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg></div>
+    </div>
+    <div class="pin-label">10 Things I Love</div>
+  </div>
+
+  <!-- PIN 2: Our Song -->
+  <div class="map-pin" id="pin2" style="left:74%;top:19%" data-pin="2">
+    <div class="pin-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="var(--brown)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      <div class="pin-check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg></div>
+    </div>
+    <div class="pin-label">Our Favorite Song</div>
+  </div>
+
+  <!-- PIN 3: Favorite Memory -->
+  <div class="map-pin" id="pin3" style="left:16%;top:58%" data-pin="3">
+    <div class="pin-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="var(--lavender)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+      <div class="pin-check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg></div>
+    </div>
+    <div class="pin-label">Favorite Memory</div>
+  </div>
+
+  <!-- PIN 4: My Favorite Line -->
+  <div class="map-pin" id="pin4" style="left:80%;top:54%" data-pin="4">
+    <div class="pin-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V21z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></svg>
+      <div class="pin-check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg></div>
+    </div>
+    <div class="pin-label">My Favorite Line</div>
+  </div>
+
+  <!-- PIN 5: Tulip Catcher Mini-Game -->
+  <div class="map-pin" id="pin5" style="left:48%;top:72%" data-pin="5">
+    <div class="pin-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2C12 2 5 8 5 15C5 19 8 22 12 22C16 22 19 19 19 15C19 8 12 2 12 2Z" fill="var(--rose)" stroke="var(--coral)" stroke-width="1.2"/>
+        <line x1="12" y1="12" x2="12" y2="22" stroke="var(--sage)" stroke-width="1.5"/>
+      </svg>
+      <div class="pin-check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg></div>
+    </div>
+    <div class="pin-label">Tulip Catcher</div>
+  </div>
+
+  <!-- Treasure Chest -->
+  <div id="treasureChest" style="left:50%;top:90%">
+    <svg class="chest-svg" viewBox="0 0 120 100" fill="none">
+      <!-- Chest body -->
+      <rect x="10" y="40" width="100" height="50" rx="6" fill="#D4A574" stroke="#8D6E63" stroke-width="1.5"/>
+      <rect x="10" y="40" width="100" height="50" rx="6" fill="url(#chestWood)" opacity="0.5"/>
+      <!-- Chest bands -->
+      <line x1="10" y1="55" x2="110" y2="55" stroke="#8D6E63" stroke-width="1" opacity="0.4"/>
+      <line x1="10" y1="75" x2="110" y2="75" stroke="#8D6E63" stroke-width="1" opacity="0.4"/>
+      <!-- Chest lid -->
+      <path id="chestLid" d="M8 42 Q60 -5 112 42" fill="#C9956B" stroke="#8D6E63" stroke-width="1.5" style="transform-origin:center bottom;transition:transform 0.8s cubic-bezier(0.4,0,0.2,1)"/>
+      <!-- Lock -->
+      <g id="chestLock">
+        <rect x="52" y="48" width="16" height="14" rx="3" fill="#FFDAC1" stroke="#D4A574" stroke-width="1"/>
+        <path d="M55 48 V43 C55 38 65 38 65 43 V48" fill="none" stroke="#D4A574" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="60" cy="55" r="2" fill="#8D6E63"/>
+      </g>
+      <!-- Tulip decoration on chest -->
+      <path d="M60 30 C60 30 53 35 53 40 C53 43 56 45 60 45 C64 45 67 43 67 40 C67 35 60 30 60 30Z" fill="#FFB7C5" opacity="0.7"/>
+      <line x1="60" y1="38" x2="60" y2="45" stroke="#B5EAD7" stroke-width="1" stroke-linecap="round"/>
+      <defs>
+        <linearGradient id="chestWood" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#C9956B"/><stop offset="50%" stop-color="#B8845A"/><stop offset="100%" stop-color="#D4A574"/>
+        </linearGradient>
+      </defs>
+    </svg>
+    <div class="chest-lock-msg" id="chestMsg">Explore all secrets to unlock!</div>
+  </div>
+</div>
+
+<!-- Map border -->
+<div class="map-border"></div>
+
+<!-- Paper Airplane -->
+<div id="airplane">
+  <svg viewBox="0 0 48 48" fill="none">
+    <path d="M4 24L24 6L21.5 22L44 14L24 25.5Z" fill="var(--gold-light)" stroke="var(--gold)" stroke-width="0.8" stroke-linejoin="round"/>
+    <path d="M24 25.5L21.5 22L4 24L24 6" fill="var(--parchment)" stroke="var(--gold)" stroke-width="0.5" stroke-linejoin="round" opacity="0.7"/>
+  </svg>
+</div>
+
+<!-- MODALS -->
+
+<!-- Modal 1: 10 Things I Love -->
+<div class="modal-overlay" id="modal1">
+  <div class="modal-card">
+    <button class="modal-close" onclick="closeModal(1)">&times;</button>
+    <div class="modal-title">10 Things I Love About You</div>
+    <div class="modal-body">
+      <p style="text-align: center; margin-bottom: 12px; font-style: italic; color: var(--brown-light);">
+        Here are 10 from my side... 💖
+      </p>
+      <ol class="love-list">
+        <li><span class="num">1.</span>Your smile that makes everything better instantly</li>
+        <li><span class="num">2.</span>The way you laugh at my worst jokes</li>
+        <li><span class="num">3.</span>Your kindness toward everyone you meet</li>
+        <li><span class="num">4.</span>How you make ordinary moments feel special</li>
+        <li><span class="num">5.</span>Your strength and the way you never give up</li>
+        <li><span class="num">6.</span>The cute faces you make</li>
+        <li><span class="num">7.</span>The cute nicknames you give me</li>
+        <li><span class="num">8.</span>Your TikToks</li>
+        <li><span class="num">9.</span>The way you remember the little details</li>
+        <li><span class="num">10.</span>Simply everything about you, my love</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 2: Our Song -->
+<div class="modal-overlay" id="modal2">
+  <div class="modal-card">
+    <button class="modal-close" onclick="closeModal(2)">&times;</button>
+    <div class="modal-title">Our Favorite Song</div>
+    <div class="modal-body">
+      <div class="song-art"><div class="vinyl-hole"></div></div>
+      <div class="song-details">
+        <div class="song-title">I Couldn’t Help But Fall In Love Again</div>
+        <div class="song-artist">Our Song</div>
+      </div>
+      <div id="songVideoArea" class="song-video-area">
+        <a href="https://www.youtube.com/watch?v=pyGU-UudvrM&t=18s" target="_blank" rel="noopener" class="song-yt-link">
+          <img src="https://img.youtube.com/vi/pyGU-UudvrM/mqdefault.jpg" alt="Song video" class="song-thumb">
+          <div class="song-play-overlay"><svg viewBox="0 0 24 24" fill="white" width="48" height="48"><polygon points="8,5 20,12 8,19"/></svg></div>
+        </a>
+        <div class="song-yt-hint">Tap to watch on YouTube</div>
+      </div>
+
+      <div class="song-lyrics" style="margin-top:14px">
+        "And I couldn't help but fall in love again."<br>yo music player nai chalena so orginal song halna milena buja la tyo ho bhanera
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 3: Favorite Memory -->
+<div class="modal-overlay" id="modal3">
+  <div class="modal-card">
+    <button class="modal-close" onclick="closeModal(3)">&times;</button>
+    <div class="modal-title">Favorite Memory</div>
+    <div class="modal-body" style="text-align:center">
+      <div class="polaroid">
+        <div class="polaroid-img">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+        </div>
+        <div class="polaroid-caption">The day we first met...</div>
+      </div>
+      <p style="margin-top:16px;color:var(--text-light);font-size:14px;line-height:1.7">
+        omzii i still remeber physics ko exam thio ani we had our first bit of something ig yayy maybe thats why i like physics so much.<br>Some moments change your life forever. This one gave me you.<br>And I wouldn't trade it for anything in the world.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 4: Favorite Line -->
+<div class="modal-overlay" id="modal4">
+  <div class="modal-card">
+    <button class="modal-close" onclick="closeModal(4)">&times;</button>
+    <div class="modal-title">My Favorite Line</div>
+    <div class="modal-body">
+      <div class="quote-card">
+        <div class="quote-mark">Soo Chuchoo k yo Aarnav taa</div>
+        <div class="quote-text">
+          i fr love when you say this i wanna kiss u so bd like damn hehe honourable mention goes to Aahile feri that one is clasiic
+        </div>
+        <div class="quote-author">- Aarohi Darluu</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 5: Tulip Catcher Game -->
+<div class="modal-overlay" id="modal5">
+  <div class="modal-card">
+    <button class="modal-close" onclick="closeModal(5)">&times;</button>
+    <div class="modal-title">Tulip Catcher</div>
+    <div class="modal-body">
+      <p style="text-align:center;margin-bottom:8px">Catch 5 tulips with your basket!</p>
+      <div class="game-canvas-wrap">
+        <div class="game-hud">
+          <span>Caught: <span id="gameScore">0</span>/5</span>
+          <span id="gameStatus">Ready</span>
+        </div>
+        <canvas id="gameCanvas" width="320" height="280"></canvas>
+      </div>
+      <button class="game-start-btn" id="gameStartBtn" onclick="startGame()">Start Game</button>
+      <div class="game-msg" id="gameMsg"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 6: Treasure Chest Opened -->
+<div class="modal-overlay" id="modal6">
+  <div class="modal-card">
+    <button class="modal-close" onclick="closeModal(6)">&times;</button>
+    <div class="modal-title">The Treasure is Unlocked!</div>
+    <div class="modal-body" id="chestContent">
+      <div class="envelope-reveal" id="envelopeReveal" onclick="openFinalLetter()">
+        <svg viewBox="0 0 160 100">
+          <rect x="10" y="20" width="140" height="70" rx="6" fill="#FFF0F3" stroke="#FFB7C5" stroke-width="1.5"/>
+          <path d="M10 20 L80 75 L150 20" fill="none" stroke="#FFB7C5" stroke-width="1" stroke-dasharray="4 2"/>
+          <path d="M10 20 L80 70 L150 20 Z" fill="#FFF5F7" stroke="#FFD0D8" stroke-width="0.8" opacity="0.7"/>
+          <!-- Tulip seal -->
+          <path d="M80 30 C80 30 73 36 73 42 C73 46 76 48 80 49 C84 48 87 46 87 42 C87 36 80 30 80 30Z" fill="#FFB7C5"/>
+          <line x1="80" y1="40" x2="80" y2="49" stroke="#B5EAD7" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+        <div class="envelope-hint">Click to open your letter</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast notification -->
+<div class="toast-msg" id="toastMsg"><div class="toast-icon">🔒</div>Complete all 5 tasks first!</div>
+
+<!-- Audio Toggle -->
+<button id="audioToggle" title="Toggle Music">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+    <path class="wave" d="M15.54 8.46a5 5 0 010 7.07"/>
+    <path class="wave" d="M19.07 4.93a10 10 0 010 14.14"/>
+  </svg>
+</button>
+
+<!-- Progress Counter -->
+<div id="progressCounter">
+  Secrets: <span id="progressNum">0</span>/5
+  <span class="progress-dots">
+    <span class="progress-dot" data-d="1"></span>
+    <span class="progress-dot" data-d="2"></span>
+    <span class="progress-dot" data-d="3"></span>
+    <span class="progress-dot" data-d="4"></span>
+    <span class="progress-dot" data-d="5"></span>
+  </span>
+</div>
+
+<!-- Replay Button -->
+<button id="replayBtn">Replay Intro</button>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ── State ── */
+  let W, H, scale, cx, cy;
+  let animId = null;
+  const completed = new Set();
+  let audioCtx = null;
+  let musicPlaying = false;
+  let musicOscillators = [];
+  let musicGain = null;
+  let gameRunning = false;
+  let gameAnimId = null;
+
+  /* ── DOM Refs ── */
+  const canvas    = document.getElementById('trailCanvas');
+  const ctx       = canvas.getContext('2d');
+  const airplane  = document.getElementById('airplane');
+  const mapCont   = document.getElementById('mapContainer');
+  const mapTrails = document.getElementById('mapTrails');
+  const chest     = document.getElementById('treasureChest');
+  const chestMsg  = document.getElementById('chestMsg');
+  const chestLock = document.getElementById('chestLock');
+  const progressNum = document.getElementById('progressNum');
+  const audioBtn  = document.getElementById('audioToggle');
+  const replayBtn = document.getElementById('replayBtn');
+  const progressCounter = document.getElementById('progressCounter');
+  const pins = [null, document.getElementById('pin1'), document.getElementById('pin2'), document.getElementById('pin3'), document.getElementById('pin4'), document.getElementById('pin5')];
+
+  /* ── Resize ── */
+  function resize(){
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+    scale = Math.min(W, H) * 0.011;
+    cx = W / 2;
+    cy = H / 2 - 20;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  /* ── Audio System (Web Audio API) ── */
+  function initAudio(){
+    if(audioCtx) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+
+  function playTone(freq, dur, vol, type){
+    if(!audioCtx) return;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type || 'sine';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.08, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  }
+
+  function playClickSound(){
+    playTone(880, 0.12, 0.06, 'sine');
+    setTimeout(()=>playTone(1100, 0.1, 0.04, 'sine'), 60);
+  }
+
+  function playChestSound(){
+    [523,659,784,1047].forEach((f,i)=>{
+      setTimeout(()=>playTone(f, 0.3, 0.07, 'sine'), i*120);
+    });
+  }
+
+  function playCatchSound(){
+    playTone(660, 0.15, 0.06, 'triangle');
+    setTimeout(()=>playTone(880, 0.12, 0.05, 'triangle'), 80);
+  }
+
+  function playWinSound(){
+    [523,659,784,880,1047].forEach((f,i)=>{
+      setTimeout(()=>playTone(f, 0.25, 0.06, 'sine'), i*100);
+    });
+  }
+
+  /* Background Music - simple music box melody */
+  const bgMelody = [
+    {f:659,d:0.4},{f:784,d:0.4},{f:880,d:0.4},{f:784,d:0.4},
+    {f:659,d:0.4},{f:523,d:0.8},{f:0,d:0.4},
+    {f:587,d:0.4},{f:659,d:0.4},{f:784,d:0.4},{f:659,d:0.4},
+    {f:523,d:0.4},{f:440,d:0.8},{f:0,d:0.4},
+    {f:523,d:0.4},{f:587,d:0.4},{f:659,d:0.6},{f:587,d:0.2},
+    {f:523,d:0.4},{f:440,d:0.4},{f:392,d:0.8},{f:0,d:0.4},
+    {f:440,d:0.4},{f:523,d:0.4},{f:587,d:0.4},{f:523,d:0.4},
+    {f:440,d:0.4},{f:349,d:0.8},{f:0,d:0.6},
+  ];
+
+  let melodyTimeout = null;
+  let melodyIndex = 0;
+
+  function playMelodyLoop(){
+    if(!musicPlaying) return;
+    const note = bgMelody[melodyIndex % bgMelody.length];
+    if(note.f > 0) playTone(note.f, note.d * 0.9, 0.03, 'sine');
+    melodyIndex++;
+    melodyTimeout = setTimeout(playMelodyLoop, note.d * 1000);
+  }
+
+  function toggleMusic(){
+    initAudio();
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    musicPlaying = !musicPlaying;
+    audioBtn.classList.toggle('muted', !musicPlaying);
+    if(musicPlaying){
+      melodyIndex = 0;
+      playMelodyLoop();
+    } else {
+      clearTimeout(melodyTimeout);
+    }
+  }
+
+  audioBtn.addEventListener('click', toggleMusic);
+
+  /* ── Heart Parametric ── */
+  function heartX(t){ return 16 * Math.pow(Math.sin(t), 3); }
+  function heartY(t){ return -(13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t)); }
+
+  /* ── Phase 1: Airplane Flight ── */
+  function phase1_flight(){
+    const duration = 3400;
+    const startTime = performance.now();
+    const trailPoints = [];
+    const dotInterval = 0.055;
+    let lastDotT = -dotInterval;
+    airplane.classList.add('visible');
+
+    function tick(now){
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const ease = progress < 0.5 ? 2*progress*progress : 1 - Math.pow(-2*progress+2,2)/2;
+      const t = ease * Math.PI * 2;
+      const px = cx + heartX(t) * scale;
+      const py = cy + heartY(t) * scale;
+      const aw = airplane.offsetWidth;
+      airplane.style.left = (px - aw/2) + 'px';
+      airplane.style.top  = (py - aw/2) + 'px';
+      const dt = 0.01;
+      const t2 = Math.min(t + dt, Math.PI*2 - 0.01);
+      const dx = heartX(t2) - heartX(t);
+      const dy = heartY(t2) - heartY(t);
+      airplane.style.transform = 'rotate(' + (Math.atan2(dy,dx)*180/Math.PI) + 'deg)';
+      if(t - lastDotT >= dotInterval || progress === 1){
+        trailPoints.push({x:px,y:py,a:0.55+Math.random()*0.35,r:1.6+Math.random()*1.2});
+        lastDotT = t;
+      }
+      ctx.clearRect(0,0,W,H);
+      for(let i=0;i<trailPoints.length;i++){
+        const dp=trailPoints[i],age=i/trailPoints.length;
+        ctx.beginPath();
+        ctx.arc(dp.x,dp.y,dp.r,0,Math.PI*2);
+        ctx.fillStyle='rgba(141,110,99,'+(dp.a*(0.5+age*0.5))+')';
+        ctx.fill();
+      }
+      if(progress < 1){ animId = requestAnimationFrame(tick); }
+      else { airplane.classList.remove('visible'); setTimeout(phase2_mapReveal, 400); }
+    }
+    animId = requestAnimationFrame(tick);
+  }
+
+  /* ── Phase 2: Reveal Map ── */
+  function phase2_mapReveal(){
+    mapCont.classList.add('visible');
+    setTimeout(()=>{
+      mapTrails.classList.add('visible');
+      // Show pins staggered
+      for(let i=1;i<=5;i++){
+        setTimeout(()=>{
+          pins[i].classList.add('visible');
+        }, i * 200);
+      }
+      // Show chest
+      setTimeout(()=>{
+        chest.classList.add('visible');
+        audioBtn.classList.add('visible');
+        progressCounter.classList.add('visible');
+        replayBtn.classList.add('visible');
+      }, 1200);
+    }, 600);
+  }
+
+  /* ── Song Melody (Web Audio — guaranteed to play) ── */
+  var songBPM = 100, songBeat = 60/songBPM;
+  var songNotes = [
+    /* "I thought I saw your face today" */
+    {f:330,d:0.7},{f:330,d:0.3},{f:392,d:0.5},{f:440,d:0.4},
+    {f:392,d:0.3},{f:349,d:0.5},{f:330,d:0.7},{f:0,d:0.2},
+    /* "but I just turned my head away" */
+    {f:440,d:0.4},{f:494,d:0.5},{f:440,d:0.3},{f:392,d:0.5},
+    {f:349,d:0.7},{f:330,d:0.5},{f:294,d:0.8},{f:0,d:0.2},
+    /* "and I couldn't help but fall in love again" */
+    {f:262,d:0.4},{f:294,d:0.3},{f:330,d:0.5},{f:349,d:0.3},
+    {f:392,d:0.5},{f:440,d:0.7},{f:392,d:0.3},{f:349,d:0.5},
+    {f:330,d:0.7},{f:294,d:0.5},{f:262,d:1.2},{f:0,d:0.4},
+  ];
+  var songTimeouts = [];
+  var songPlaying = false;
+
+  function playSongNote(freq, dur, vol, type, delay){
+    if(!audioCtx || freq <= 0) return;
+    songTimeouts.push(setTimeout(function(){
+      var now = audioCtx.currentTime;
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.value = freq;
+      var atk = 0.04, rel = Math.min(dur*0.3, 0.2);
+      var sus = Math.max(dur - atk - rel, 0.01);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + atk);
+      gain.gain.setValueAtTime(vol, now + atk + sus);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + dur + 0.05);
+    }, delay));
+  }
+
+  function playSongMelody(){
+    initAudio();
+    if(audioCtx.state==='suspended') audioCtx.resume();
+    songPlaying = true;
+    var t = 0;
+    songNotes.forEach(function(n){
+      var dur = n.d * songBeat;
+      if(n.f > 0){
+        playSongNote(n.f, dur*0.9, 0.08, 'sine', t*1000);
+        playSongNote(n.f*2, dur*0.5, 0.015, 'sine', t*1000);
+        if(dur > 0.4) playSongNote(n.f*1.498, dur*0.6, 0.02, 'triangle', t*1000);
+      }
+      t += dur;
+    });
+  }
+  function stopSongMelody(){
+    songPlaying = false;
+    songTimeouts.forEach(clearTimeout);
+    songTimeouts = [];
+  }
+
+  /* ── Pin Click Handlers ── */
+  for(let i=1;i<=5;i++){
+    pins[i].addEventListener('click', function(){
+      playClickSound();
+      openModal(i);
+    });
+  }
+
+  function openModal(n){
+    document.getElementById('modal'+n).classList.add('active');
+    if(n === 2){
+      playSongMelody();
+    }
+  }
+  /* ── Toast ── */
+  const toastEl = document.getElementById('toastMsg');
+  let toastTimer = null;
+  function showToast(msg){
+    if(msg) toastEl.innerHTML = '<div class="toast-icon">🔒</div>' + msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>toastEl.classList.remove('show'), 1800);
+  }
+
+  /* ── closeModals ── */
+  window.closeModal = function(n){
+    document.getElementById('modal'+n).classList.remove('active');
+    if(n === 2){ stopSongMelody(); }
+    if(!completed.has(n) && n <= 5){
+      completed.add(n);
+      markPinCompleted(n);
+      updateProgress();
+    }
+    if(n === 5 && gameRunning){ stopGame(); }
+  };
+
+  function markPinCompleted(n){
+    const pin = pins[n];
+    pin.classList.add('completed');
+    // Sparkle effect
+    createSparkle(pin);
+  }
+
+  function createSparkle(el){
+    const rect = el.getBoundingClientRect();
+    const spark = document.createElement('div');
+    spark.className = 'sparkle';
+    const colors = ['#FFB7C5','#FFDAC1','#B5EAD7','#C7CEEA','#D4A574'];
+    for(let i=0;i<8;i++){
+      const p = document.createElement('div');
+      p.className = 'sparkle-particle';
+      const angle = (i/8)*Math.PI*2;
+      const dist = 20 + Math.random()*20;
+      p.style.setProperty('--tx', Math.cos(angle)*dist+'px');
+      p.style.setProperty('--ty', Math.sin(angle)*dist+'px');
+      p.style.background = colors[i%colors.length];
+      spark.appendChild(p);
+    }
+    spark.style.left = rect.left + rect.width/2 + 'px';
+    spark.style.top = rect.top + rect.height/2 + 'px';
+    document.body.appendChild(spark);
+    setTimeout(()=>spark.remove(), 800);
+  }
+
+  function updateProgress(){
+    const count = completed.size;
+    progressNum.textContent = count;
+    for(let i=1;i<=5;i++){
+      const dot = document.querySelector('.progress-dot[data-d="'+i+'"]');
+      dot.classList.toggle('done', completed.has(i));
+    }
+    if(count >= 5){
+      unlockChest();
+    }
+  }
+
+  /* ── Treasure Chest ── */
+  // Guard: show toast if clicked before all tasks done
+  chest.addEventListener('click', function(){
+    if(completed.size < 5){
+      playClickSound();
+      showToast('Complete all 5 tasks first!');
+    }
+  });
+
+  function unlockChest(){
+    chest.classList.add('unlocked');
+    chestMsg.textContent = 'Click to open your treasure!';
+    chestLock.style.opacity = '0';
+    chestLock.style.transition = 'opacity 0.5s';
+    playChestSound();
+    chest.addEventListener('click', openChest, {once:true});
+  }
+
+  let chestOpened = false;
+  function openChest(){
+    if(chestOpened) return;
+    chestOpened = true;
+    playChestSound();
+    // Animate chest lid
+    const lid = document.getElementById('chestLid');
+    lid.style.transform = 'rotateX(-120deg)';
+    // Confetti
+    spawnConfetti();
+    // Open modal after short delay
+    setTimeout(()=>{
+      openModal(6);
+    }, 600);
+  }
+
+  function spawnConfetti(){
+    const colors = ['#FFB7C5','#FFDAC1','#B5EAD7','#C7CEEA','#FF9AA2','#D4A574'];
+    for(let i=0;i<40;i++){
+      const c = document.createElement('div');
+      c.className = 'confetti-piece';
+      c.style.left = (10 + Math.random()*80) + 'vw';
+      c.style.top = (5 + Math.random()*20) + 'vh';
+      c.style.width = (6 + Math.random()*6) + 'px';
+      c.style.height = (6 + Math.random()*6) + 'px';
+      c.style.background = colors[i % colors.length];
+      c.style.borderRadius = Math.random()>0.5 ? '50%' : '2px';
+      c.style.animationDuration = (2 + Math.random()*2) + 's';
+      c.style.animationDelay = (Math.random()*0.5) + 's';
+      document.body.appendChild(c);
+      setTimeout(()=>c.remove(), 5000);
+    }
+  }
+
+  /* ── Final Letter ── */
+  window.openFinalLetter = function(){
+    playClickSound();
+    const env = document.getElementById('envelopeReveal');
+    const content = document.getElementById('chestContent');
+    env.style.transition = 'opacity 0.4s, transform 0.4s';
+    env.style.opacity = '0';
+    env.style.transform = 'translateY(-20px) scale(0.9)';
+    setTimeout(()=>{
+      env.style.display = 'none';
+      content.innerHTML = `<div class="letter-final"><div class="letter-final-title">Happy Girlfriend Day, My Love!</div><div class="letter-final-body"><p>Every day with you feels like discovering a hidden treasure. Your smile is the gold I search for, your laughter the melody that guides me home, and your love the greatest treasure I have ever found.</p><p>Thank you for being my partner, my best friend, and the most beautiful soul in my world. You make every adventure worth taking, and every moment worth savoring.</p><p>Today, and every day, I celebrate you. You are my greatest treasure.</p></div><div class="letter-final-sign">Forever yours, with all my love</div><div class="letter-tulip-deco"><svg width="48" height="72" viewBox="0 0 36 54"><path d="M18 2C18 2 6 14 6 26C6 34 11 40 18 42C25 40 30 34 30 26C30 14 18 2 18 2Z" fill="#FFB7C5" opacity="0.7"/><line x1="18" y1="22" x2="18" y2="52" stroke="#B5EAD7" stroke-width="1.5" stroke-linecap="round"/><path d="M18 38C13 33 7 35 4 30" fill="none" stroke="#B5EAD7" stroke-width="1.2" stroke-linecap="round"/><path d="M18 42C23 37 29 39 32 34" fill="none" stroke="#B5EAD7" stroke-width="1.2" stroke-linecap="round"/></svg></div></div>`;
+    }, 400);
+  };
+
+  /* ── Mini Game: Tulip Catcher ── */
+  const gameCanvas = document.getElementById('gameCanvas');
+  const gCtx = gameCanvas.getContext('2d');
+  let basket = {x:140, w:50, h:30};
+  let tulips = [];
+  let gameScore = 0;
+  let gameTarget = 5;
+  let gameSpawnTimer = 0;
+  let gameFrame = 0;
+
+  function drawBasket(x,y){
+    gCtx.save();
+    gCtx.beginPath();
+    gCtx.moveTo(x - basket.w/2, y);
+    gCtx.lineTo(x - basket.w/2 + 8, y + basket.h);
+    gCtx.lineTo(x + basket.w/2 - 8, y + basket.h);
+    gCtx.lineTo(x + basket.w/2, y);
+    gCtx.closePath();
+    gCtx.fillStyle = '#D4A574';
+    gCtx.fill();
+    gCtx.strokeStyle = '#8D6E63';
+    gCtx.lineWidth = 1.5;
+    gCtx.stroke();
+    // Weave lines
+    gCtx.strokeStyle = '#C9956B';
+    gCtx.lineWidth = 0.8;
+    for(let i=1;i<4;i++){
+      const ly = y + i*(basket.h/4);
+      gCtx.beginPath();
+      gCtx.moveTo(x-basket.w/2+4+i*2, ly);
+      gCtx.lineTo(x+basket.w/2-4-i*2, ly);
+      gCtx.stroke();
+    }
+    gCtx.restore();
+  }
+
+  function drawTulip(x,y,size){
+    gCtx.save();
+    gCtx.translate(x, y);
+    const s = size || 1;
+    // Petals
+    gCtx.beginPath();
+    gCtx.moveTo(0, -18*s);
+    gCtx.bezierCurveTo(-12*s, -18*s, -14*s, 0, 0, 4*s);
+    gCtx.bezierCurveTo(14*s, 0, 12*s, -18*s, 0, -18*s);
+    gCtx.fillStyle = '#FFB7C5';
+    gCtx.fill();
+    gCtx.strokeStyle = '#FF9AA2';
+    gCtx.lineWidth = 0.8;
+    gCtx.stroke();
+    // Center line
+    gCtx.beginPath();
+    gCtx.moveTo(0, -10*s);
+    gCtx.lineTo(0, 4*s);
+    gCtx.strokeStyle = '#E8A0AE';
+    gCtx.lineWidth = 0.6;
+    gCtx.stroke();
+    // Stem
+    gCtx.beginPath();
+    gCtx.moveTo(0, 4*s);
+    gCtx.lineTo(0, 18*s);
+    gCtx.strokeStyle = '#B5EAD7';
+    gCtx.lineWidth = 2;
+    gCtx.lineCap = 'round';
+    gCtx.stroke();
+    // Leaf
+    gCtx.beginPath();
+    gCtx.moveTo(0, 12*s);
+    gCtx.quadraticCurveTo(-8*s, 8*s, -10*s, 14*s);
+    gCtx.strokeStyle = '#9DD4C0';
+    gCtx.lineWidth = 1.2;
+    gCtx.stroke();
+    gCtx.restore();
+  }
+
+  function spawnTulip(){
+    tulips.push({
+      x: 20 + Math.random() * 280,
+      y: -20,
+      speed: 1.5 + Math.random() * 1.5,
+      rot: (Math.random()-0.5)*0.3
+    });
+  }
+
+  function gameLoop(){
+    if(!gameRunning) return;
+    gameFrame++;
+    gCtx.clearRect(0,0,320,280);
+
+    // Background gradient
+    const bgGrad = gCtx.createLinearGradient(0,0,0,280);
+    bgGrad.addColorStop(0,'#E8F5E9');
+    bgGrad.addColorStop(1,'#C8E6C9');
+    gCtx.fillStyle = bgGrad;
+    gCtx.fillRect(0,0,320,280);
+
+    // Spawn tulips
+    gameSpawnTimer++;
+    if(gameSpawnTimer > 50 - gameFrame*0.02){
+      if(tulips.length < 4) spawnTulip();
+      gameSpawnTimer = 0;
+    }
+
+    // Update & draw tulips
+    for(let i=tulips.length-1;i>=0;i--){
+      const t = tulips[i];
+      t.y += t.speed;
+      gCtx.save();
+      gCtx.translate(t.x, t.y);
+      gCtx.rotate(t.rot);
+      gCtx.translate(-t.x, -t.y);
+      drawTulip(t.x, t.y, 0.9);
+      gCtx.restore();
+      // Check catch
+      if(t.y > 250 - basket.h && t.y < 260 && Math.abs(t.x - basket.x) < basket.w/2 + 5){
+        tulips.splice(i,1);
+        gameScore++;
+        document.getElementById('gameScore').textContent = gameScore;
+        playCatchSound();
+        if(gameScore >= gameTarget){
+          gameWin();
+          return;
+        }
+      }
+      // Remove if off screen
+      else if(t.y > 300){
+        tulips.splice(i,1);
+      }
+    }
+
+    // Draw basket
+    drawBasket(basket.x, 255);
+
+    gameAnimId = requestAnimationFrame(gameLoop);
+  }
+
+  function gameWin(){
+    gameRunning = false;
+    document.getElementById('gameStatus').textContent = 'You Won!';
+    document.getElementById('gameMsg').textContent = 'You caught all the tulips!';
+    document.getElementById('gameStartBtn').textContent = 'Play Again';
+    playWinSound();
+    // Mark game as completed
+    if(!completed.has(5)){
+      // It will be marked on modal close
+    }
+  }
+
+  function stopGame(){
+    gameRunning = false;
+    if(gameAnimId) cancelAnimationFrame(gameAnimId);
+  }
+
+  window.startGame = function(){
+    initAudio();
+    if(audioCtx.state==='suspended') audioCtx.resume();
+    gameScore = 0;
+    gameFrame = 0;
+    gameSpawnTimer = 0;
+    tulips = [];
+    basket.x = 140;
+    gameRunning = true;
+    document.getElementById('gameScore').textContent = '0';
+    document.getElementById('gameStatus').textContent = 'Playing...';
+    document.getElementById('gameMsg').textContent = '';
+    document.getElementById('gameStartBtn').textContent = 'Restart';
+    gameLoop();
+  };
+
+  // Game controls - mouse & touch
+  gameCanvas.addEventListener('mousemove', function(e){
+    if(!gameRunning) return;
+    const rect = gameCanvas.getBoundingClientRect();
+    basket.x = ((e.clientX - rect.left) / rect.width) * 320;
+    basket.x = Math.max(basket.w/2, Math.min(320 - basket.w/2, basket.x));
+  });
+  gameCanvas.addEventListener('touchmove', function(e){
+    if(!gameRunning) return;
+    e.preventDefault();
+    const rect = gameCanvas.getBoundingClientRect();
+    const touch = e.touches[0];
+    basket.x = ((touch.clientX - rect.left) / rect.width) * 320;
+    basket.x = Math.max(basket.w/2, Math.min(320 - basket.w/2, basket.x));
+  }, {passive:false});
+
+  /* ── Close modals on overlay click ── */
+  document.querySelectorAll('.modal-overlay').forEach(m=>{
+    m.addEventListener('click', function(e){
+      if(e.target === this){
+        const id = this.id.replace('modal','');
+        closeModal(parseInt(id));
+      }
+    });
+  });
+
+  /* ── Replay ── */
+  replayBtn.addEventListener('click', function(){
+    if(animId) cancelAnimationFrame(animId);
+    animId = null;
+    ctx.clearRect(0,0,W,H);
+    airplane.classList.remove('visible');
+    mapCont.classList.remove('visible');
+    mapTrails.classList.remove('visible');
+    chest.classList.remove('visible','unlocked');
+    chestMsg.textContent = 'Explore all secrets to unlock!';
+    audioBtn.classList.remove('visible');
+    replayBtn.classList.remove('visible');
+    progressCounter.classList.remove('visible');
+    for(let i=1;i<=5;i++){
+      pins[i].classList.remove('visible','completed');
+    }
+    // Reset chest lid
+    document.getElementById('chestLid').style.transform = '';
+    // Reset lock
+    chestLock.style.opacity = '';
+    chestLock.style.transition = '';
+    chestOpened = false;
+    // Reset envelope
+    const env = document.getElementById('envelopeReveal');
+    if(env){
+      env.style.display = '';
+      env.style.opacity = '';
+      env.style.transform = '';
+    }
+    // Reset chest content
+    document.getElementById('chestContent').innerHTML = `<div class="envelope-reveal" id="envelopeReveal" onclick="openFinalLetter()"><svg viewBox="0 0 160 100"><rect x="10" y="20" width="140" height="70" rx="6" fill="#FFF0F3" stroke="#FFB7C5" stroke-width="1.5"/><path d="M10 20 L80 75 L150 20" fill="none" stroke="#FFB7C5" stroke-width="1" stroke-dasharray="4 2"/><path d="M10 20 L80 70 L150 20 Z" fill="#FFF5F7" stroke="#FFD0D8" stroke-width="0.8" opacity="0.7"/><path d="M80 30 C80 30 73 36 73 42 C73 46 76 48 80 49 C84 48 87 46 87 42 C87 36 80 30 80 30Z" fill="#FFB7C5"/><line x1="80" y1="40" x2="80" y2="49" stroke="#B5EAD7" stroke-width="1.2" stroke-linecap="round"/></svg><div class="envelope-hint">Click to open your letter</div></div>`;
+    // Close all modals
+    for(let i=1;i<=6;i++){
+      document.getElementById('modal'+i).classList.remove('active');
+    }
+    // Clear confetti
+    document.querySelectorAll('.confetti-piece').forEach(c=>c.remove());
+    // Stop game
+    stopGame();
+    // Reset progress (keep completed state for replay)
+    // Actually, let's keep the progress so they don't have to redo everything
+    // completed.clear(); -- keeping progress
+
+    setTimeout(()=>{
+      resize();
+      phase1_flight();
+      // Re-show already-completed pins after intro
+      setTimeout(()=>{
+        completed.forEach(n=>{
+          pins[n].classList.add('completed');
+        });
+        updateProgress();
+        if(completed.size >= 5){
+          chest.classList.add('unlocked');
+          chestMsg.textContent = 'Click to open your treasure!';
+          chest.addEventListener('click', openChest, {once:true});
+        }
+      }, 2500);
+    }, 400);
+  });
+
+  /* ── Init ── */
+  function startSequence(){
+    resize();
+    phase1_flight();
+  }
+
+  startSequence();
+
+})();
+</script>
+</body>
+</html>
